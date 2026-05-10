@@ -1,0 +1,148 @@
+{% load lam_extras %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ config.title }} - LAM</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --panel: #fff;
+      --ink: #17202a;
+      --muted: #667085;
+      --line: #d9dee7;
+      --accent: #126e82;
+      --accent-dark: #0d5362;
+      --danger: #a83434;
+      --ok-bg: #eefaf3;
+      --ok: #17633a;
+      --danger-bg: #fff0f0;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 14px 22px; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+    h1 { font-size: 20px; margin: 0; }
+    .userbar { color: var(--muted); display: flex; align-items: center; gap: 10px; }
+    .link-button { background: transparent; color: var(--accent); min-height: 0; padding: 0; }
+    .link-button:hover { background: transparent; color: var(--accent-dark); text-decoration: underline; }
+    h2 { font-size: 16px; margin: 0 0 14px; }
+    h3 { color: var(--muted); font-size: 12px; letter-spacing: .04em; margin: 16px 0 8px; text-transform: uppercase; }
+    .shell { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 18px; max-width: 1400px; margin: 0 auto; padding: 18px; }
+    main { display: grid; gap: 18px; align-items: start; }
+    main.with-editor { grid-template-columns: minmax(0, 1fr) minmax(330px, 430px); }
+    aside { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; position: sticky; top: 14px; }
+    aside a { border-radius: 6px; color: var(--ink); display: block; padding: 7px 8px; text-decoration: none; }
+    aside a:hover, aside a.active { background: #e7f1f4; color: var(--accent-dark); font-weight: 750; }
+    .card, .subpanel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+    .subpanel { margin-top: 14px; padding: 12px; }
+    label { display: block; font-weight: 700; margin: 8px 0 4px; }
+    input, select, textarea { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font: inherit; background: white; }
+    textarea { min-height: 82px; resize: vertical; }
+    button, .button { border: 0; border-radius: 6px; background: var(--accent); color: white; cursor: pointer; display: inline-flex; align-items: center; min-height: 34px; padding: 7px 11px; text-decoration: none; font-weight: 750; }
+    button:hover, .button:hover { background: var(--accent-dark); }
+    .secondary { background: #e9eef3; color: var(--ink); }
+    .secondary:hover { background: #dce4eb; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border-bottom: 1px solid var(--line); padding: 9px 8px; text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
+    .badge { border-radius: 999px; display: inline-flex; font-size: 12px; font-weight: 800; padding: 2px 8px; background: #edf2f7; color: #344054; }
+    .notice { background: var(--ok-bg); color: var(--ok); border: 1px solid #ccebd9; }
+    .error { background: var(--danger-bg); color: var(--danger); border: 1px solid #f0c9c9; }
+    .notice, .error { border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; grid-column: 1 / -1; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .card-header h2 { margin: 0; }
+    @media (max-width: 1000px) { .shell, main.with-editor { grid-template-columns: 1fr; } aside { position: static; order: -1; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>License & Access Manager</h1>
+    <div class="userbar">
+      <span>{{ request.user.username }}</span>
+      <form method="post" action="{% url 'logout' %}">
+        {% csrf_token %}
+        <button class="link-button" type="submit">Log out</button>
+      </form>
+    </div>
+  </header>
+  <div class="shell">
+    <aside>
+      {% for section, items in nav.items %}
+        <h3>{{ section }}</h3>
+        {% if items %}
+          {% for item in items %}
+            <a class="{% if item.key == config.key %}active{% endif %}" href="{% url 'home' %}?entity={{ item.key }}">{{ item.title }}</a>
+          {% endfor %}
+        {% else %}
+          <span class="muted">TBD</span>
+        {% endif %}
+      {% endfor %}
+    </aside>
+
+    <main class="{% if show_form %}with-editor{% endif %}">
+      {% for message in messages %}
+        <div class="{% if message.tags == 'error' %}error{% else %}notice{% endif %}">{{ message }}</div>
+      {% endfor %}
+
+      <section class="card">
+        <div class="card-header">
+          <h2>{{ config.title }}</h2>
+          <a class="button" href="{% url 'home' %}?entity={{ config.key }}&mode=new">Add</a>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              {% for field in list_fields %}<th>{{ field }}</th>{% endfor %}
+              <th>actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for record in records %}
+              <tr>
+                {% for field in list_fields %}
+                  <td>{% value_for record field %}</td>
+                {% endfor %}
+                <td><a class="button secondary" href="{% url 'home' %}?entity={{ config.key }}&pk={{ record.pk }}">View / Edit</a></td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="{{ list_fields|length|add:1 }}">No records.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      {% if show_form %}
+      <section class="card">
+        <h2>{% if selected %}View / Edit{% else %}New{% endif %} {{ config.title }}</h2>
+        <form method="post" action="{% if selected %}{% url 'update_record' config.key selected.pk %}{% else %}{% url 'create_record' config.key %}{% endif %}">
+          {% csrf_token %}
+          {{ form.as_p }}
+          <div class="actions">
+            <button type="submit">Save</button>
+            <a class="button secondary" href="{% url 'home' %}?entity={{ config.key }}">Close</a>
+          </div>
+        </form>
+
+        {% if selected and transitions %}
+          <section class="subpanel">
+            <h3>Workflow</h3>
+            <form method="post" action="{% url 'workflow_record' config.key selected.pk %}">
+              {% csrf_token %}
+              <label for="target">state change</label>
+              <select id="target" name="target">
+                {% for target, label in transitions %}
+                  <option value="{{ target }}">{{ label }}</option>
+                {% endfor %}
+              </select>
+              <div class="actions"><button type="submit">Apply workflow</button></div>
+            </form>
+          </section>
+        {% endif %}
+      </section>
+      {% endif %}
+    </main>
+  </div>
+</body>
+</html>

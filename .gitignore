@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.swp
+.venv/
+db.sqlite3
+lam.db
+lam_full.db
